@@ -6,14 +6,14 @@ spring:
     name: resource-service
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/resource_db
-    username: resource_user
-    password: resource_pass
+    url: "${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/resource_db}"
+    username: "${SPRING_DATASOURCE_USERNAME:resource_user}"
+    password: "${SPRING_DATASOURCE_PASSWORD:resource_pass}"
     driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: none
     show-sql: true
     properties:
       hibernate:
@@ -27,7 +27,7 @@ spring:
       max-request-size: 100MB
 
 song-service:
-  base-url: http://localhost:8082
+  base-url: "${SONG_SERVICE_BASE_URL:http://localhost:8082}"
   connect-timeout-ms: 3000
   read-timeout-ms: 5000
 
@@ -53,4 +53,3 @@ logging:
   level:
     com.example.resourceservice: DEBUG
     org.hibernate.SQL: DEBUG
-
