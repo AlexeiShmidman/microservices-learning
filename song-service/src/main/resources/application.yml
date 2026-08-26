@@ -26,8 +26,8 @@ eureka:
       defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
     registry-fetch-interval-seconds: 5
   instance:
-    hostname: ${EUREKA_INSTANCE_HOSTNAME:localhost}
-    instance-id: ${EUREKA_INSTANCE_ID:localhost}:${spring.application.name}:${server.port}
+    hostname: ${EUREKA_HOSTNAME:localhost}
+    instance-id: ${HOSTNAME:localhost}:${spring.application.name}:${server.port}
     lease-renewal-interval-in-seconds: 5
     lease-expiration-duration-in-seconds: 15
     prefer-ip-address: ${EUREKA_PREFER_IP:false}

@@ -5,24 +5,33 @@ import com.example.resourceservice.exception.SongServiceConflictException;
 import com.example.resourceservice.exception.SongServiceException;
 import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.retry.annotation.Retry;
+import java.net.URI;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cloud.client.ServiceInstance;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Component
 public class SongServiceClient {
 
   private static final Logger log = LoggerFactory.getLogger(SongServiceClient.class);
+  private static final String SONG_SERVICE_ID = "song-service";
 
   private final RestClient restClient;
+  private final LoadBalancerClient loadBalancerClient;
   private final io.github.resilience4j.retry.Retry deleteRetry;
 
-  public SongServiceClient(RestClient songServiceRestClient, RetryRegistry retryRegistry) {
+  public SongServiceClient(RestClient songServiceRestClient,
+                           LoadBalancerClient loadBalancerClient,
+                           RetryRegistry retryRegistry) {
     this.restClient = songServiceRestClient;
+    this.loadBalancerClient = loadBalancerClient;
     this.deleteRetry = retryRegistry.retry("songServiceDelete");
 
     retryRegistry.retry("songService").getEventPublisher()
@@ -33,12 +42,31 @@ public class SongServiceClient {
         e.getNumberOfRetryAttempts(), e.getLastThrowable().getMessage()));
   }
 
+  /**
+   * Asks the Spring Cloud LoadBalancerClient to pick a live song-service instance
+   * from the Eureka registry and returns its base URI (e.g. http://172.18.0.5:8082).
+   * Round-robin selection means successive calls distribute load across all instances.
+   */
+  private URI chooseInstanceUri() {
+    ServiceInstance instance = loadBalancerClient.choose(SONG_SERVICE_ID);
+    if (instance == null) {
+      throw new SongServiceException(
+        "No instances of '" + SONG_SERVICE_ID + "' available in Eureka registry");
+    }
+    log.debug("LoadBalancer selected song-service instance: {}:{}", instance.getHost(), instance.getPort());
+    return instance.getUri();
+  }
+
   @Retry(name = "songService")
   public void saveSongMetadata(SongMetadataDto dto) {
     log.debug("Sending song metadata to Song Service for resource ID={}", dto.getId());
+    URI uri = UriComponentsBuilder.fromUri(chooseInstanceUri())
+      .path("/songs")
+      .build()
+      .toUri();
     try {
       restClient.post()
-        .uri("/songs")
+        .uri(uri)
         .contentType(MediaType.APPLICATION_JSON)
         .body(dto)
         .retrieve()
@@ -89,9 +117,14 @@ public class SongServiceClient {
   }
 
   private void doDeleteSongMetadata(String ids) {
+    URI uri = UriComponentsBuilder.fromUri(chooseInstanceUri())
+      .path("/songs")
+      .queryParam("id", ids)
+      .build()
+      .toUri();
     try {
       restClient.delete()
-        .uri(u -> u.path("/songs").queryParam("id", ids).build())
+        .uri(uri)
         .retrieve()
         .onStatus(
           status -> status.is4xxClientError() || status.is5xxServerError(),
