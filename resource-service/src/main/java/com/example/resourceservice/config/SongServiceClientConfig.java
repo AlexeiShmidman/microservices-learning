@@ -13,9 +13,6 @@ import org.springframework.web.client.RestClient;
 @Configuration
 public class SongServiceClientConfig {
 
-  @Value("${song-service.base-url}")
-  private String baseUrl;
-
   @Value("${song-service.connect-timeout-ms}")
   private int connectTimeoutMs;
 
@@ -33,12 +30,8 @@ public class SongServiceClientConfig {
       .setDefaultRequestConfig(requestConfig)
       .build();
 
-    HttpComponentsClientHttpRequestFactory factory =
-      new HttpComponentsClientHttpRequestFactory(httpClient);
-
     return RestClient.builder()
-      .baseUrl(baseUrl)
-      .requestFactory(factory)
+      .requestFactory(new HttpComponentsClientHttpRequestFactory(httpClient))
       .build();
   }
 }

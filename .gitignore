@@ -11,5 +11,8 @@
 /song-service/docs
 /song-service/.classpath
 /song-service/.project
-
-
+/eureka-service/.idea
+/eureka-service/target
+/eureka-service/docs
+/eureka-service/.classpath
+/eureka-service/.project
